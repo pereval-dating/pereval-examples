@@ -1,0 +1,27 @@
+# Pereval integration examples
+
+Run the same exchange in four languages using the published [Pereval SDKs](https://github.com/pereval-dating). Start with the offline webhook example. It needs no account or public HTTP endpoint.
+
+| Directory | Install in that directory | Offline webhook | Two-platform sandbox |
+| --- | --- | --- | --- |
+| [Node.js 20+](node/) | `npm ci` | `node webhook.mjs` | `node sandbox.mjs` |
+| [Python 3.10+](python/) | `python -m pip install -r requirements.txt` in a virtual environment | `python webhook.py` | `python sandbox.py` |
+| [PHP 7.4+ with cURL](php/) | `composer install` | `php webhook.php` | `php sandbox.php` |
+| [Go 1.23+](go/) | `go mod download` | `go run ./webhook` | `go run .` |
+
+## Receive the same event twice
+
+The examples sign a synthetic `match.created` event, verify the original bytes and store one event for two deliveries. Expect a count of **1**. In a real endpoint, read the signature from `X-Network-Signature`, keep the webhook secret on the server and replace the in-memory map with a durable inbox keyed by event ID. Return success only after committing the event.
+
+## Match across two platforms
+
+With one key, start with the [single-platform sandbox guide](https://pereval.dating/en/docs/quickstart/). For this exercise you need **two different sandbox platforms**. Supply their keys as `PARTNER_A` and `PARTNER_B` through your local environment. Keep them out of source control. Leave `PEREVAL_ORIGIN` unset to use the official API.
+
+1. Both clients read capabilities and stop before writes unless both keys report `sandbox`.
+2. A registers Alice and B registers Bob with fresh local IDs. Names, photos and consent records are fixtures only. Obtain real consent before syncing real profiles.
+3. A looks for Bob on the first feed page and likes only his network ID. B likes Alice back. The second like returns a match ID.
+4. Bob sends **Hello!**. Alice reads it through her own platform. The programs attempt to remove both test profiles on exit.
+
+Use dedicated test platforms. If the two profiles cannot see each other on the first page, check partner visibility and feed filters. The demo never substitutes another member. A forced process exit or a failed API call can leave test data behind.
+
+[API reference](https://pereval.dating/en/docs/reference/) · [Webhooks and polling](https://pereval.dating/en/docs/webhooks/) · [MIT](LICENSE)

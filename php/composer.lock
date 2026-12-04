@@ -1,0 +1,83 @@
+{
+    "_readme": [
+        "This file locks the dependencies of your project to a known state",
+        "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
+        "This file is @generated automatically"
+    ],
+    "content-hash": "9f767e8eebbc2bd0efae0e7077cc9626",
+    "packages": [
+        {
+            "name": "pereval-dating/pereval-php",
+            "version": "v1.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/pereval-dating/pereval-php.git",
+                "reference": "9b32d1b11e1494ef80dac6e0f8f81f151d13e4f7"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/pereval-dating/pereval-php/zipball/9b32d1b11e1494ef80dac6e0f8f81f151d13e4f7",
+                "reference": "9b32d1b11e1494ef80dac6e0f8f81f151d13e4f7",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "php": "^7.4 || ^8.0"
+            },
+            "require-dev": {
+                "guzzlehttp/guzzle": "^7.5",
+                "monolog/monolog": "^2.9 || ^3.0",
+                "psr/http-client": "^1.0",
+                "psr/http-factory": "^1.0",
+                "psr/log": "^1.1 || ^2.0 || ^3.0",
+                "symfony/http-client": "^5.4 || ^6.4 || ^7.4 || ^8.0"
+            },
+            "suggest": {
+                "ext-curl": "Default transport. Alternatively supply a PSR-18 client or a custom Transport.",
+                "guzzlehttp/guzzle": "Use Guzzle 7 with Psr18Transport",
+                "psr/http-client": "PSR-18 HTTP client interface for Psr18Transport",
+                "psr/http-factory": "PSR-17 request and stream factories for Psr18Transport",
+                "psr/log": "Use a PSR-3 logger for request metadata",
+                "symfony/http-client": "Use SymfonyTransport with a Symfony HTTP client"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Pereval\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "PHP client for the Pereval dating network partner API",
+            "homepage": "https://github.com/pereval-dating/pereval-php",
+            "keywords": [
+                "api",
+                "dating",
+                "pereval",
+                "psr-18",
+                "sdk",
+                "webhooks"
+            ],
+            "support": {
+                "docs": "https://pereval.dating/en/docs/",
+                "issues": "https://github.com/pereval-dating/pereval-php/issues",
+                "source": "https://github.com/pereval-dating/pereval-php"
+            },
+            "time": "2026-12-04T13:34:17+00:00",
+            "published-time": "2026-12-04T13:37:42+00:00"
+        }
+    ],
+    "packages-dev": [],
+    "aliases": [],
+    "minimum-stability": "stable",
+    "stability-flags": {},
+    "prefer-stable": false,
+    "prefer-lowest": false,
+    "platform": {
+        "ext-curl": "*"
+    },
+    "platform-dev": {},
+    "plugin-api-version": "2.11.0"
+}
