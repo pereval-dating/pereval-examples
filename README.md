@@ -9,6 +9,10 @@ Run the same exchange in four languages using the published [Pereval SDKs](https
 | [PHP 7.4+ with cURL](php/) | `composer install` | `php webhook.php` | `php sandbox.php` |
 | [Go 1.23+](go/) | `go mod download` | `go run ./webhook` | `go run .` |
 
+## Integrate with a coding agent
+
+Copy [the entire `pereval-integration` skill folder](skills/pereval-integration/) into your project’s `.agents/skills/` for Codex or Cursor, or `.claude/skills/` for Claude Code. Open a new agent session and ask it to integrate Pereval in the sandbox. The skill checks for a newer published copy and can compare the public OpenAPI with the contract you last tested. See the [AI Agent Integration Kit](https://pereval.dating/en/docs/agent-kit/) for the demo and task template.
+
 ## Receive the same event twice
 
 The examples sign a synthetic `match.created` event, verify the original bytes and store one event for two deliveries. Expect a count of **1**. In a real endpoint, read the signature from `X-Network-Signature`, keep the webhook secret on the server and replace the in-memory map with a durable inbox keyed by event ID. Return success only after committing the event.
@@ -25,3 +29,5 @@ With one key, start with the [single-platform sandbox guide](https://pereval.dat
 Use dedicated test platforms. If the two profiles cannot see each other on the first page, check partner visibility and feed filters. The demo never substitutes another member. A forced process exit or a failed API call can leave test data behind.
 
 [API reference](https://pereval.dating/en/docs/reference/) · [Webhooks and polling](https://pereval.dating/en/docs/webhooks/) · [MIT](LICENSE)
+
+When changing the published skill, update its `version.json` with the next stable version and describe user-facing changes in the pull request. The checker reads the manifest from `main`.
