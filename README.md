@@ -11,7 +11,7 @@ Run the same exchange in four languages using the published [Pereval SDKs](https
 
 ## Browse and match in a web app
 
-The [Next.js and TypeScript app](dating-app/) lets you create a fictional profile, swipe, match and exchange messages in a browser using one sandbox key.
+The [Next.js and TypeScript app](dating-app/README.md) runs locally and uses one ordinary Pereval sandbox key. Create a fictional profile, filter nearby and worldwide cards, browse photo galleries, send and receive likes and super likes, undo swipes, and chat after a match. Follow the [setup guide](dating-app/README.md#1-get-a-sandbox-key) to get a key and run the complete flow.
 
 ## Integrate with a coding agent
 
