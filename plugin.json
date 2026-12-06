@@ -1,0 +1,45 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "pereval-integration",
+  "version": "1.0.0",
+  "description": "Run the public Pereval MCP demo and integrate the Pereval Partner API in a dating app, website, or bot.",
+  "author": {
+    "name": "Pereval",
+    "url": "https://pereval.dating/"
+  },
+  "homepage": "https://pereval.dating/en/docs/agent-kit/",
+  "repository": "https://github.com/pereval-dating/pereval-examples",
+  "license": "MIT",
+  "keywords": [
+    "pereval",
+    "api-integration",
+    "mcp"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Pereval Integration",
+        "shortDescription": "Explore the Pereval demo and integrate its Partner API",
+        "longDescription": "Run a read-only walkthrough with fictional data, then use the integration skill to add the Pereval Partner API to a dating app, website, or bot. Sandbox integration uses your own test key.",
+        "developerName": "Pereval",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Read"
+        ],
+        "websiteURL": "https://pereval.dating/en/docs/agent-kit/",
+        "supportURL": "https://pereval.dating/en/contact/",
+        "privacyPolicyURL": "https://pereval.dating/en/privacy/",
+        "termsOfServiceURL": "https://pereval.dating/en/docs/safety/",
+        "defaultPrompt": [
+          "Run the Pereval demo and summarize the five steps.",
+          "Plan a Pereval sandbox integration for this project."
+        ],
+        "composerIcon": "./assets/logo.svg",
+        "logo": "./assets/logo.svg"
+      },
+      "publication": {
+        "release_notes": "First release. Adds the Pereval integration skill and the public read-only MCP demo."
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "pereval-integration",
+  "version": "1.0.0",
+  "description": "Run the public Pereval MCP demo and integrate the Pereval Partner API in a dating app, website, or bot.",
+  "author": {
+    "name": "Pereval",
+    "url": "https://pereval.dating/"
+  },
+  "homepage": "https://pereval.dating/en/docs/agent-kit/",
+  "repository": "https://github.com/pereval-dating/pereval-examples",
+  "license": "MIT",
+  "keywords": [
+    "pereval",
+    "api-integration",
+    "mcp"
+  ],
+  "displayName": "Pereval Integration",
+  "logo": "assets/logo.svg"
+}

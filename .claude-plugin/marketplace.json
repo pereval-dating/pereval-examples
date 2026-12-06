@@ -1,0 +1,16 @@
+{
+  "name": "pereval",
+  "owner": {
+    "name": "Pereval"
+  },
+  "plugins": [
+    {
+      "name": "pereval-integration",
+      "source": "./",
+      "description": "Run the public Pereval MCP demo and integrate the Pereval Partner API in a dating app, website, or bot."
+    }
+  ],
+  "metadata": {
+    "description": "Official Pereval developer tools for the dating network Partner API."
+  }
+}
