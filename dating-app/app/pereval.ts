@@ -1,0 +1,68 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
+import { ApiError, Client, type MemberInput, type Profile } from "pereval-dating";
+
+const cookieName = "pereval_demo_profile";
+const profilePattern = /^next-demo-[0-9a-f-]{36}$/;
+const sandboxPartner = "Песочница Перевала";
+const intents = ["serious", "casual", "friendship"] as const;
+
+export class DemoError extends Error {}
+
+export async function connect() {
+  const key = process.env.PEREVAL_API_KEY;
+  if (!key) throw new DemoError("Set PEREVAL_API_KEY in .env.local and restart the app.");
+  const client = new Client(key, { origin: process.env.PEREVAL_ORIGIN });
+  const caps = await client.capabilities.get();
+  if (caps.mode !== "sandbox") throw new DemoError("This example requires a Pereval sandbox key.");
+  return client;
+}
+
+export async function session(create = false) {
+  const jar = await cookies();
+  const saved = jar.get(cookieName)?.value;
+  if (saved && profilePattern.test(saved)) return saved;
+  if (!create) return null;
+  const id = "next-demo-" + randomUUID();
+  jar.set(cookieName, id, { httpOnly: true, sameSite: "strict", path: "/" });
+  return id;
+}
+
+export async function clearSession() {
+  (await cookies()).delete(cookieName);
+}
+
+export function demoProfile(): MemberInput {
+  return {
+    display_name: "Alex Demo",
+    birth_year: new Date().getUTCFullYear() - 31,
+    gender: "male",
+    age_min: 18,
+    age_max: 70,
+    languages: ["ru"],
+    city: { name: "Moscow", country: "RU", lat: 55.75, lon: 37.62 },
+    photos: ["https://pereval.dating/sandbox/4.svg"],
+    bio: "A fictional profile for the Pereval sandbox demo.",
+    intents: [...intents],
+    consent: {
+      network: true,
+      given_at: new Date().toISOString(),
+      text_version: "sandbox-example-1",
+    },
+  };
+}
+
+export function isSandboxProfile(profile: Profile) {
+  return profile.partner.name === sandboxPartner;
+}
+
+export function errorMessage(error: unknown) {
+  if (error instanceof DemoError) return error.message;
+  if (error instanceof ApiError) {
+    if (error.status === 401) return "Pereval rejected the key. Check your sandbox credentials.";
+    if (error.status === 429) return "Pereval is receiving too many requests. Wait a moment and try again.";
+    return "Pereval returned an error (" + error.status + "). Please retry.";
+  }
+  return "Could not reach Pereval. Check your connection and try again.";
+}

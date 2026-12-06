@@ -9,6 +9,10 @@ Run the same exchange in four languages using the published [Pereval SDKs](https
 | [PHP 7.4+ with cURL](php/) | `composer install` | `php webhook.php` | `php sandbox.php` |
 | [Go 1.23+](go/) | `go mod download` | `go run ./webhook` | `go run .` |
 
+## Browse and match in a web app
+
+The [Next.js and TypeScript app](dating-app/) lets you create a fictional profile, swipe, match and exchange messages in a browser using one sandbox key.
+
 ## Integrate with a coding agent
 
 Copy [the entire `pereval-integration` skill folder](skills/pereval-integration/) into your project’s `.agents/skills/` for Codex or Cursor, or `.claude/skills/` for Claude Code. Open a new agent session and ask it to integrate Pereval in the sandbox. The skill checks for a newer published copy and can compare the public OpenAPI with the contract you last tested. See the [AI Agent Integration Kit](https://pereval.dating/en/docs/agent-kit/) for the demo and task template.
