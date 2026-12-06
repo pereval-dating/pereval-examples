@@ -18,9 +18,11 @@ Open [localhost:3000](http://127.0.0.1:3000). Create the Alex Demo profile and f
 1. **Feed** combines nearby and worldwide sandbox cards. Swipe left or right, or use **Skip** and **Like**.
 2. **Likes** shows incoming likes from the API. Use **Like back** to match. The sandbox may take a few seconds to send a like.
 3. **Matches** lists mutual likes. Open a chat, send a message and wait for the reply.
-4. **My profile** shows the two fictional portraits sent with your test profile. The same gallery renders every image from a feed card that supplies multiple photos. Use **Remove test profile** when finished to remove the fixture from the network and clear this browser’s demo session.
+4. **My profile** shows the two fictional portraits sent with your test profile. The same gallery renders every image from a feed card that supplies multiple photos.
 
-Use a dedicated sandbox key. The server checks `GET /v1/capabilities` and requires `mode: sandbox` before using the profile API. Cards and conversations are limited to the built-in Pereval sandbox partner. The SDK and key stay on the Next.js server. The starter profile and its portrait are fictional.
+Use **Remove test profile** when finished to remove the fixture from the network and clear this browser’s demo session.
+
+Use a dedicated sandbox key. The server checks `GET /v1/capabilities` and requires `mode: sandbox` before using the profile API. Cards and conversations are limited to the built-in Pereval sandbox partner. The SDK and key stay on the Next.js server. The starter profile and both portraits are fictional.
 
 ## Adapt the example
 
