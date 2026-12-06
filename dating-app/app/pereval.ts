@@ -8,6 +8,7 @@ const profilePattern = /^next-demo-[0-9a-f-]{36}$/;
 const sandboxPartner = "Песочница Перевала";
 // Pereval fetches this file for moderation, so it needs a public HTTPS URL.
 const demoPortrait = "https://raw.githubusercontent.com/pereval-dating/pereval-examples/7e3657ab4ef3b4d3e574ab55120d1c0d2427bf92/dating-app/assets/demo-portrait.png";
+const demoPortraitPark = "https://raw.githubusercontent.com/pereval-dating/pereval-examples/f781204d966fab320ffc6e2edb388c2dfec6ef8b/dating-app/assets/demo-portrait-park.png";
 const intents = ["serious", "casual", "friendship"] as const;
 
 export class DemoError extends Error {}
@@ -42,13 +43,14 @@ export function demoProfile(): MemberInput {
     gender: "male",
     age_min: 18,
     age_max: 70,
-    languages: ["ru"],
+    languages: ["ru", "en", "fr", "de", "pt", "ja", "es"],
     city: { name: "Moscow", country: "RU", lat: 55.75, lon: 37.62 },
-    photos: [demoPortrait],
+    photos: [demoPortrait, demoPortraitPark],
     bio: "A fictional profile for the Pereval sandbox demo.",
     intents: [...intents],
     consent: {
       network: true,
+      world: true,
       given_at: new Date().toISOString(),
       text_version: "sandbox-example-1",
     },

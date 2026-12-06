@@ -21,11 +21,28 @@ async function member(): Promise<[Client, string]> {
 }
 
 async function sandboxFeed(client: Client, id: string) {
-  return (await client.feed.list(id, { limit: 30 })).items.filter(isSandboxProfile);
+  const worldwide = await client.feed.list(id, { scope: "world", limit: 40 });
+  const nearby = await client.feed.list(id, { scope: "nearby", limit: 20 });
+  const profiles = [...nearby.items, ...worldwide.items].filter(isSandboxProfile);
+  return [...new Map(profiles.map(profile => [profile.network_id, profile])).values()];
 }
 
 async function sandboxMatches(client: Client, id: string) {
   return (await client.matches.list(id)).items.filter(match => isSandboxProfile(match.with) && !match.frozen);
+}
+
+async function sandboxLikes(client: Client, id: string) {
+  return (await client.likes.list(id)).items.filter(like => isSandboxProfile(like.from));
+}
+
+async function activity(client: Client, id: string) {
+  const [likes, matches] = await Promise.all([sandboxLikes(client, id), sandboxMatches(client, id)]);
+  return { likes, matches };
+}
+
+async function loadDemo(client: Client, id: string) {
+  const [feed, updates] = await Promise.all([sandboxFeed(client, id), activity(client, id)]);
+  return { feed, ...updates, profile: demoProfile() };
 }
 
 async function demoMatch(client: Client, id: string, matchId: string) {
@@ -39,7 +56,7 @@ export async function startDemo() {
     const client = await connect();
     const id = (await session(true))!;
     await client.members.upsert(id, demoProfile());
-    return { feed: await sandboxFeed(client, id), matches: await sandboxMatches(client, id) };
+    return loadDemo(client, id);
   });
 }
 
@@ -49,31 +66,38 @@ export async function restoreDemo() {
     if (!id) return null;
     const client = await connect();
     try {
-      return { feed: await sandboxFeed(client, id), matches: await sandboxMatches(client, id) };
+      return await loadDemo(client, id);
     } catch (error) {
       // A stale cookie from an interrupted setup can be reused by startDemo.
       if (error instanceof ApiError && error.status === 404) return null;
+      if (error instanceof ApiError && error.code === "world_consent_required") {
+        await client.members.upsert(id, demoProfile());
+        return loadDemo(client, id);
+      }
       throw error;
     }
   });
 }
 
-export async function reactToProfile(target: string, reaction: "like" | "skip") {
+export async function reactToProfile(target: string, reaction: "like" | "skip" | "like-back") {
   return perform(async () => {
     const [client, id] = await member();
-    if (reaction !== "like" && reaction !== "skip") throw new DemoError("Unknown reaction.");
-    const profiles = await sandboxFeed(client, id);
-    if (!profiles.some(profile => profile.network_id === target)) throw new DemoError("Refresh the feed and try another card.");
-    if (reaction === "like") await client.likes.create({ from: id, to: target }, randomUUID());
-    else await client.likes.dislike(id, target);
-    return null;
+    if (reaction !== "like" && reaction !== "skip" && reaction !== "like-back") throw new DemoError("Unknown reaction.");
+    const profiles = reaction === "like-back" ? (await sandboxLikes(client, id)).map(like => like.from) : await sandboxFeed(client, id);
+    if (!profiles.some(profile => profile.network_id === target)) throw new DemoError("This sandbox profile is no longer available.");
+    if (reaction === "skip") {
+      await client.likes.dislike(id, target);
+      return false;
+    }
+    const result = await client.likes.create({ from: id, to: target }, randomUUID());
+    return result.matched;
   });
 }
 
-export async function readMatches() {
+export async function readActivity() {
   return perform(async () => {
     const [client, id] = await member();
-    return sandboxMatches(client, id);
+    return activity(client, id);
   });
 }
 

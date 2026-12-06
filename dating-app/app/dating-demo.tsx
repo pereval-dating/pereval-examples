@@ -1,25 +1,31 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { MatchPage, Profile } from "pereval-dating";
-import { readChat, readMatches, reactToProfile, resetDemo, restoreDemo, sendMessage, startDemo } from "./actions";
+import type { LikePage, MatchPage, MemberInput, Profile } from "pereval-dating";
+import { readActivity, readChat, reactToProfile, resetDemo, restoreDemo, sendMessage, startDemo } from "./actions";
+import { ProfileCard } from "./profile-card";
 
+type Like = LikePage["items"][number];
 type Match = MatchPage["items"][number];
 type ChatMessage = Extract<Awaited<ReturnType<typeof readChat>>, { ok: true }>["data"][number];
+type View = "Feed" | "Likes" | "Matches" | "My profile";
 
 export function DatingDemo() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [feed, setFeed] = useState<Profile[] | null>(null);
+  const [notice, setNotice] = useState("");
+  const [feed, setFeed] = useState<Profile[]>([]);
+  const [likes, setLikes] = useState<Like[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
-  const [pending, setPending] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<MemberInput | null>(null);
+  const [view, setView] = useState<View>("Feed");
   const [chat, setChat] = useState<Match | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [chatRefresh, setChatRefresh] = useState(0);
   const sent = useRef<{ match: string; text: string; id: string } | null>(null);
-  const gesture = useRef<{ x: number; y: number } | null>(null);
+  const busyRef = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -27,7 +33,9 @@ export function DatingDemo() {
       if (!alive) return;
       if (result.ok && result.data) {
         setFeed(result.data.feed);
+        setLikes(result.data.likes);
         setMatches(result.data.matches);
+        setProfile(result.data.profile);
       }
       if (!result.ok) setError(result.error);
       setLoading(false);
@@ -39,32 +47,25 @@ export function DatingDemo() {
     return () => { alive = false; };
   }, []);
 
+  const inDemo = profile !== null;
   useEffect(() => {
-    if (!pending) return;
+    if (!inDemo) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
-    let attempts = 0;
-    async function check() {
-      const result = await readMatches().catch(() => null);
-      if (!active) return;
-      if (result?.ok) {
-        setMatches(result.data);
-        const match = result.data.find(item => item.with.network_id === pending?.network_id);
-        if (match) {
-          openChat(match);
-          setPending(null);
-          return;
+    async function poll() {
+      if (document.visibilityState === "visible" && !busyRef.current) {
+        const result = await readActivity().catch(() => null);
+        if (!active) return;
+        if (result?.ok && !busyRef.current) {
+          setLikes(result.data.likes);
+          setMatches(result.data.matches);
         }
       }
-      if (++attempts < 30) timer = setTimeout(check, 1000);
-      else {
-        setPending(null);
-        setError("The sandbox has not returned the match yet. Check your matches again in a moment.");
-      }
+      timer = setTimeout(poll, 3500);
     }
-    void check();
+    void poll();
     return () => { active = false; clearTimeout(timer); };
-  }, [pending]);
+  }, [inDemo]);
 
   const matchId = chat?.match_id;
   useEffect(() => {
@@ -97,7 +98,8 @@ export function DatingDemo() {
   }
 
   async function run(work: () => Promise<void>) {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -105,6 +107,7 @@ export function DatingDemo() {
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Something went wrong. Please retry.");
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -114,7 +117,9 @@ export function DatingDemo() {
       const result = await startDemo();
       if (!result.ok) throw new Error(result.error);
       setFeed(result.data.feed);
+      setLikes(result.data.likes);
       setMatches(result.data.matches);
+      setProfile(result.data.profile);
     });
   }
 
@@ -122,32 +127,34 @@ export function DatingDemo() {
     void run(async () => {
       const result = await resetDemo();
       if (!result.ok) throw new Error(result.error);
-      setFeed(null);
+      setFeed([]);
+      setLikes([]);
       setMatches([]);
-      setPending(null);
+      setProfile(null);
+      setView("Feed");
       setChat(null);
       setMessages([]);
+      setNotice("");
       sent.current = null;
     });
   }
 
-  const card = feed?.[0];
-  function react(reaction: "like" | "skip") {
-    if (!card || pending) return;
+  function react(card: Profile, reaction: "like" | "skip" | "like-back") {
     void run(async () => {
       const result = await reactToProfile(card.network_id, reaction);
       if (!result.ok) throw new Error(result.error);
-      setFeed(items => items?.filter(item => item.network_id !== card.network_id) ?? []);
-      if (reaction === "like") setPending(card);
-    });
-  }
-
-  function checkMatches() {
-    void run(async () => {
-      const result = await readMatches();
-      if (!result.ok) throw new Error(result.error);
-      setMatches(result.data);
-      if (result.data[0]) openChat(result.data[0]);
+      setFeed(items => items.filter(item => item.network_id !== card.network_id));
+      if (reaction !== "skip") {
+        setLikes(items => items.filter(item => item.from.network_id !== card.network_id));
+        setNotice(result.data ? `You matched with ${card.display_name}. Open Matches to chat.` : `You liked ${card.display_name}.`);
+        const updates = await readActivity();
+        if (updates.ok) {
+          setLikes(updates.data.likes);
+          setMatches(updates.data.matches);
+        }
+      } else {
+        setNotice("");
+      }
     });
   }
 
@@ -170,14 +177,16 @@ export function DatingDemo() {
     });
   }
 
+  const card = feed[0];
+  const navigation: [View, number?][] = [["Feed"], ["Likes", likes.length], ["Matches", matches.length], ["My profile"]];
   return (
     <div className="shell">
       <header className="top">
         <a className="identity" href="https://pereval.dating/en/">Pereval <span>Sandbox</span></a>
-        {feed !== null && <button className="text-button" onClick={reset} disabled={busy}>Remove test profile</button>}
+        {inDemo && <button className="text-button" onClick={reset} disabled={busy}>Remove test profile</button>}
       </header>
 
-      {loading ? <p role="status" className="state">Loading sandbox…</p> : feed === null ? (
+      {loading ? <p role="status" className="state">Loading sandbox…</p> : !profile ? (
         <section className="intro">
           <h1>Try the dating flow</h1>
           <p>Create a fictional profile, browse the sandbox and see what happens when someone likes you back.</p>
@@ -186,7 +195,7 @@ export function DatingDemo() {
         </section>
       ) : chat ? (
         <section className="chat" aria-label="Conversation">
-          <button className="text-button" disabled={busy} onClick={() => setChat(null)}>← Back to feed</button>
+          <button className="text-button" disabled={busy} onClick={() => setChat(null)}>← Back to matches</button>
           <h1>Chat with {chat.with.display_name}</h1>
           <p className="subtle">It’s a match. This sandbox profile replies automatically.</p>
           <ol className="messages" role="log" aria-label="Messages">
@@ -200,39 +209,55 @@ export function DatingDemo() {
           </form>
         </section>
       ) : (
-        <section className="feed" aria-label="Feed">
-          <div className="section-head">
-            <h1>Browse</h1>
-            <button className="text-button" onClick={checkMatches} disabled={busy || !!pending}>Matches{matches.length > 0 ? " (" + matches.length + ")" : ""}</button>
-          </div>
-          {pending ? <p className="state" role="status">Waiting for {pending.display_name} to like you back…</p> : card ? (
-            <>
-              <article className="profile" aria-label="Sandbox profile" onPointerDown={event => {
-                if (!event.isPrimary || event.button !== 0) return;
-                gesture.current = { x: event.clientX, y: event.clientY };
-                event.currentTarget.setPointerCapture(event.pointerId);
-              }} onPointerCancel={() => { gesture.current = null; }} onPointerUp={event => {
-                if (!event.isPrimary) return;
-                const start = gesture.current;
-                gesture.current = null;
-                if (!start) return;
-                const x = event.clientX - start.x;
-                if (Math.abs(x) > 65 && Math.abs(x) > Math.abs(event.clientY - start.y)) react(x > 0 ? "like" : "skip");
-              }}>
-                {card.photos[0] && <img className="portrait" src={card.photos[0]} alt="" draggable={false} />}
-                <div className="profile-info">
-                  <h2>{card.display_name}, {card.age}</h2>
-                  <p className="subtle">{card.city} · Sandbox</p>
-                  {card.bio && <p>{card.bio}</p>}
-                </div>
-              </article>
+        <>
+          <nav className="demo-nav" aria-label="Dating demo">
+            {navigation.map(([item, count]) => <button key={item} type="button"
+              className="text-button" aria-current={view === item ? "page" : undefined}
+              onClick={() => { setView(item); setNotice(""); }}>{item}{count ? ` (${count})` : ""}</button>)}
+          </nav>
+          {notice && <p className="notice" role="status">{notice}</p>}
+          {view === "Feed" && <section className="feed" aria-label="Feed">
+            <div className="section-head"><h1>Browse</h1><span className="subtle">{feed.length} cards</span></div>
+            {card ? <>
+              <ProfileCard key={card.network_id} name={`${card.display_name}, ${card.age}`} label="Sandbox profile"
+                detail={`${card.city} · Sandbox`} bio={card.bio} photos={card.photos}
+                onSwipe={reaction => react(card, reaction)} />
               <div className="reactions">
-                <button className="secondary" disabled={busy} onClick={() => react("skip")}>Skip</button>
-                <button className="primary" disabled={busy} onClick={() => react("like")}>Like</button>
+                <button className="secondary" disabled={busy} onClick={() => react(card, "skip")}>Skip</button>
+                <button className="primary" disabled={busy} onClick={() => react(card, "like")}>Like</button>
               </div>
-            </>
-          ) : <p className="state">You’ve seen the available cards. Open Matches or remove the test profile to start again.</p>}
-        </section>
+            </> : <p className="state">You’ve seen the available cards. Check Likes or Matches.</p>}
+          </section>}
+          {view === "Likes" && <section className="feed" aria-label="Incoming likes">
+            <h1>People who liked you</h1>
+            {likes.length ? <ul className="people-list">{likes.map(({ from }) => (
+              <li key={from.network_id}>
+                <div className="person">
+                  {from.photos[0] && <img src={from.photos[0]} alt="" />}
+                  <div><strong>{from.display_name}, {from.age}</strong><p className="subtle">{from.city}</p></div>
+                </div>
+                <button className="primary" disabled={busy} onClick={() => react(from, "like-back")}>Like back</button>
+              </li>
+            ))}</ul> : <p className="state">Incoming likes from the sandbox will appear here.</p>}
+          </section>}
+          {view === "Matches" && <section className="feed" aria-label="Matches">
+            <h1>Matches</h1>
+            {matches.length ? <ul className="people-list">{matches.map(match => (
+              <li key={match.match_id}>
+                <div className="person">
+                  {match.with.photos[0] && <img src={match.with.photos[0]} alt="" />}
+                  <div><strong>{match.with.display_name}</strong><p className="subtle">{match.with.city}</p></div>
+                </div>
+                <button className="secondary" onClick={() => openChat(match)} aria-label={`Chat with ${match.with.display_name}`}>Chat</button>
+              </li>
+            ))}</ul> : <p className="state">Mutual likes will appear here when the sandbox responds.</p>}
+          </section>}
+          {view === "My profile" && <section className="feed" aria-label="My profile">
+            <h1>My test profile</h1>
+            <ProfileCard name={profile.display_name} detail={`${profile.city.name} · Test profile`}
+              label="My test profile card" bio={profile.bio} photos={profile.photos} />
+          </section>}
+        </>
       )}
       {error && <p role="alert" className="error">{error}</p>}
     </div>
