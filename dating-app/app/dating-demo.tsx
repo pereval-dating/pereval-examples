@@ -2,10 +2,26 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { LikePage, MatchPage, MemberInput, Profile } from "pereval-dating";
-import { readActivity, readChat, reactToProfile, resetDemo, restoreDemo, sendMessage, startDemo } from "./actions";
+import { readActivity, readChat, readFeed, reactToProfile, resetDemo, restoreDemo, sendMessage, startDemo, undoReaction } from "./actions";
 import { ProfileCard } from "./profile-card";
+import { FilterPanel } from "./filter-panel";
+import { defaultFilters, interests, type Filters, validFilters } from "./feed-filters";
 
-type Like = LikePage["items"][number];
+type Like = LikePage["items"][number] & { token: string };
+type FeedCard = Profile & { token: string };
+type Swipe = "like" | "skip" | "super";
+type LastSwipe = { card: Profile; token: string; reaction: Swipe };
+const filterStorageKey = "pereval-sandbox-filters";
+
+function savedFilters(): Filters {
+  try {
+    const saved: Filters = JSON.parse(localStorage.getItem(filterStorageKey) ?? "null");
+    if (validFilters(saved)) return saved;
+  } catch {
+    // The demo still works when browser storage is unavailable.
+  }
+  return defaultFilters;
+}
 type Match = MatchPage["items"][number];
 type ChatMessage = Extract<Awaited<ReturnType<typeof readChat>>, { ok: true }>["data"][number];
 type View = "Feed" | "Likes" | "Matches" | "My profile";
@@ -15,7 +31,12 @@ export function DatingDemo() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [feed, setFeed] = useState<Profile[]>([]);
+  const [feed, setFeed] = useState<FeedCard[]>([]);
+  const [filters, setFilters] = useState(defaultFilters);
+  const [showFilters, setShowFilters] = useState(false);
+  const [lastSwipe, setLastSwipe] = useState<LastSwipe | null>(null);
+  const [superDraft, setSuperDraft] = useState<string | null>(null);
+  const actionRef = useRef<{ payload: string; id: string } | null>(null);
   const [likes, setLikes] = useState<Like[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
   const [profile, setProfile] = useState<MemberInput | null>(null);
@@ -29,7 +50,9 @@ export function DatingDemo() {
 
   useEffect(() => {
     let alive = true;
-    restoreDemo().then(result => {
+    const saved = savedFilters();
+    setFilters(saved);
+    restoreDemo(saved).then(result => {
       if (!alive) return;
       if (result.ok && result.data) {
         setFeed(result.data.feed);
@@ -114,7 +137,7 @@ export function DatingDemo() {
 
   function start() {
     void run(async () => {
-      const result = await startDemo();
+      const result = await startDemo(filters);
       if (!result.ok) throw new Error(result.error);
       setFeed(result.data.feed);
       setLikes(result.data.likes);
@@ -135,26 +158,78 @@ export function DatingDemo() {
       setChat(null);
       setMessages([]);
       setNotice("");
+      setLastSwipe(null);
+      setSuperDraft(null);
+      setShowFilters(false);
+      actionRef.current = null;
       sent.current = null;
     });
   }
 
-  function react(card: Profile, reaction: "like" | "skip" | "like-back") {
+  function reference(...values: string[]) {
+    const payload = JSON.stringify(values);
+    if (actionRef.current?.payload !== payload) {
+      actionRef.current = { payload, id: crypto.randomUUID() };
+    }
+    return actionRef.current.id;
+  }
+
+  function applyFilters(next: Filters) {
     void run(async () => {
-      const result = await reactToProfile(card.network_id, reaction);
+      const result = await readFeed(next);
       if (!result.ok) throw new Error(result.error);
-      setFeed(items => items.filter(item => item.network_id !== card.network_id));
-      if (reaction !== "skip") {
-        setLikes(items => items.filter(item => item.from.network_id !== card.network_id));
-        setNotice(result.data ? `You matched with ${card.display_name}. Open Matches to chat.` : `You liked ${card.display_name}.`);
-        const updates = await readActivity();
-        if (updates.ok) {
-          setLikes(updates.data.likes);
-          setMatches(updates.data.matches);
-        }
-      } else {
-        setNotice("");
+      setFilters(next);
+      try {
+        localStorage.setItem(filterStorageKey, JSON.stringify(next));
+      } catch {
+        // Filtering doesn't depend on storage.
       }
+      setFeed(result.data);
+      setShowFilters(false);
+      setSuperDraft(null);
+      setNotice("");
+    });
+  }
+
+  function react(card: Profile, token: string, reaction: Swipe, message = "") {
+    void run(async () => {
+      const id = card.network_id;
+      const result = await reactToProfile(id, token, reaction, message, reference(id, reaction, message));
+      if (!result.ok) throw new Error(result.error);
+
+      actionRef.current = null;
+      setFeed(items => items.filter(item => item.network_id !== id));
+      setSuperDraft(null);
+      setLastSwipe(result.data ? null : { card, token, reaction });
+      if (reaction === "skip") {
+        setNotice("Profile passed.");
+        return;
+      }
+
+      setLikes(items => items.filter(item => item.from.network_id !== id));
+      setNotice(result.data ? `You matched with ${card.display_name}. Open Matches to chat.`
+        : reaction === "super" ? `Super like sent to ${card.display_name}.` : `You liked ${card.display_name}.`);
+      const updates = await readActivity();
+      if (updates.ok) {
+        setLikes(updates.data.likes);
+        setMatches(updates.data.matches);
+      }
+    });
+  }
+
+  function undo(swipe: LastSwipe) {
+    void run(async () => {
+      const { card, token, reaction } = swipe;
+      const result = await undoReaction(card.network_id, token, reaction, reference(card.network_id, "undo", reaction));
+      if (!result.ok) throw new Error(result.error);
+      actionRef.current = null;
+      setLastSwipe(null);
+      setSuperDraft(null);
+      setNotice(`Undid your last swipe on ${card.display_name}.`);
+      const updated = await readFeed(filters);
+      if (!updated.ok) throw new Error(updated.error);
+      const restored = updated.data.find(item => item.network_id === card.network_id);
+      setFeed(restored ? [restored, ...updated.data.filter(item => item !== restored)] : updated.data);
     });
   }
 
@@ -178,6 +253,8 @@ export function DatingDemo() {
   }
 
   const card = feed[0];
+  const undoable = lastSwipe && !matches.some(match => match.with.network_id === lastSwipe.card.network_id)
+    ? lastSwipe : null;
   const navigation: [View, number?][] = [["Feed"], ["Likes", likes.length], ["Matches", matches.length], ["My profile"]];
   return (
     <div className="shell">
@@ -217,26 +294,45 @@ export function DatingDemo() {
           </nav>
           {notice && <p className="notice" role="status">{notice}</p>}
           {view === "Feed" && <section className="feed" aria-label="Feed">
-            <div className="section-head"><h1>Browse</h1><span className="subtle">{feed.length} cards</span></div>
+            <div className="section-head">
+              <div><h1>Browse</h1><p className="subtle">{filters.scope === "nearby" ? `${filters.city} · ${filters.radius} km` : "Worldwide"} · {feed.length} cards</p></div>
+              <button type="button" className="secondary" aria-expanded={showFilters} disabled={busy}
+                onClick={() => setShowFilters(open => !open)}>Filters</button>
+            </div>
+            {showFilters && <FilterPanel current={filters} busy={busy} onApply={applyFilters} />}
             {card ? <>
               <ProfileCard key={card.network_id} name={`${card.display_name}, ${card.age}`} label="Sandbox profile"
-                detail={`${card.city} · Sandbox`} bio={card.bio} photos={card.photos}
-                onSwipe={reaction => react(card, reaction)} />
+                detail={[card.city, card.country, card.distance_km == null ? null : `${card.distance_km} km away`].filter(Boolean).join(" · ")}
+                bio={card.bio} photos={card.photos} tags={card.intents.map(intent => interests[intent as keyof typeof interests]).filter(Boolean)}
+                onSwipe={busy || superDraft !== null ? undefined : reaction => react(card, card.token, reaction)} />
               <div className="reactions">
-                <button className="secondary" disabled={busy} onClick={() => react(card, "skip")}>Skip</button>
-                <button className="primary" disabled={busy} onClick={() => react(card, "like")}>Like</button>
+                <button className="secondary" disabled={busy} onClick={() => react(card, card.token, "skip")}>Pass</button>
+                <button className="secondary" disabled={busy} aria-expanded={superDraft !== null} onClick={() => setSuperDraft(value => value === null ? "" : null)}>Super like</button>
+                <button className="primary" disabled={busy} onClick={() => react(card, card.token, "like")}>Like</button>
               </div>
-            </> : <p className="state">You’ve seen the available cards. Check Likes or Matches.</p>}
+              {superDraft !== null && <form className="super-like" onSubmit={event => {
+                event.preventDefault();
+                react(card, card.token, "super", superDraft);
+              }}>
+                <label htmlFor="super-message">Add a message (optional)</label>
+                <textarea id="super-message" maxLength={200} value={superDraft} disabled={busy} onChange={event => setSuperDraft(event.currentTarget.value)} />
+                <button type="submit" className="primary" disabled={busy}>Send super like</button>
+              </form>}
+            </> : <p className="state">No profiles match these filters. Try another city or search worldwide.</p>}
+            {undoable && <button className="text-button undo" disabled={busy} onClick={() => undo(undoable)}>Undo last swipe</button>}
           </section>}
           {view === "Likes" && <section className="feed" aria-label="Incoming likes">
             <h1>People who liked you</h1>
-            {likes.length ? <ul className="people-list">{likes.map(({ from }) => (
+            {likes.length ? <ul className="people-list">{likes.map(({ from, token }) => (
               <li key={from.network_id}>
                 <div className="person">
                   {from.photos[0] && <img src={from.photos[0]} alt="" />}
-                  <div><strong>{from.display_name}, {from.age}</strong><p className="subtle">{from.city}</p></div>
+                  <div><strong>{from.display_name}, {from.age}</strong><p className="subtle">{from.city}</p>
+                    <p className={from.super_like ? "super-label" : "subtle"}>{from.super_like ? "Super like" : "Like"}</p>
+                    {from.super_like?.message && <p className="super-message">{from.super_like.message}</p>}
+                  </div>
                 </div>
-                <button className="primary" disabled={busy} onClick={() => react(from, "like-back")}>Like back</button>
+                <button className="primary" disabled={busy} onClick={() => react(from, token, "like")}>Like back</button>
               </li>
             ))}</ul> : <p className="state">Incoming likes from the sandbox will appear here.</p>}
           </section>}

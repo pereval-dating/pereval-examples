@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { ApiError, Client, type MemberInput, type Profile } from "pereval-dating";
 
@@ -42,8 +42,8 @@ export function demoProfile(): MemberInput {
     birth_year: new Date().getUTCFullYear() - 31,
     gender: "male",
     age_min: 18,
-    age_max: 70,
-    languages: ["ru", "en", "fr", "de", "pt", "ja", "es"],
+    age_max: 100,
+    languages: ["en", "ru", "fr", "de", "pt", "ja", "es"],
     city: { name: "Moscow", country: "RU", lat: 55.75, lon: 37.62 },
     photos: [demoPortrait, demoPortraitPark],
     bio: "A fictional profile for the Pereval sandbox demo.",
@@ -61,9 +61,24 @@ export function isSandboxProfile(profile: Profile) {
   return profile.partner.name === sandboxPartner;
 }
 
+// Limit server actions to profiles the sandbox actually returned to this demo session.
+export function reactionToken(member: string, target: string) {
+  return createHmac("sha256", process.env.PEREVAL_API_KEY!)
+    .update(JSON.stringify(["sandbox-reaction", member, target]))
+    .digest("hex");
+}
+
+export function acceptsReaction(member: string, target: string, token: string) {
+  if (typeof target !== "string" || typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) return false;
+  return timingSafeEqual(Buffer.from(token, "hex"), Buffer.from(reactionToken(member, target), "hex"));
+}
+
 export function errorMessage(error: unknown) {
   if (error instanceof DemoError) return error.message;
   if (error instanceof ApiError) {
+    if (error.code === "matched") return "This like became a match and can no longer be undone.";
+    if (error.code === "super_like_limit") return "You have reached the daily super like limit.";
+    if (error.code === "entitlement_required") return "This action requires an entitlement for this sandbox key.";
     if (error.status === 401) return "Pereval rejected the key. Check your sandbox credentials.";
     if (error.status === 429) return "Pereval is receiving too many requests. Wait a moment and try again.";
     return "Pereval returned an error (" + error.status + "). Please retry.";

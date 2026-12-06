@@ -8,10 +8,11 @@ type Props = {
   bio?: string;
   photos: string[];
   label: string;
+  tags?: string[];
   onSwipe?: (reaction: "skip" | "like") => void;
 };
 
-export function ProfileCard({ name, detail, bio, photos, label, onSwipe }: Props) {
+export function ProfileCard({ name, detail, bio, photos, label, tags, onSwipe }: Props) {
   const [index, setIndex] = useState(0);
   const gesture = useRef<{ x: number; y: number } | null>(null);
   const photo = photos[index];
@@ -42,6 +43,7 @@ export function ProfileCard({ name, detail, bio, photos, label, onSwipe }: Props
         <h2>{name}</h2>
         <p className="subtle">{detail}</p>
         {bio && <p>{bio}</p>}
+        {!!tags?.length && <ul className="profile-tags">{tags.map(tag => <li key={tag}>{tag}</li>)}</ul>}
       </div>
     </article>
   );

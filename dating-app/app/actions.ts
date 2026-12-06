@@ -2,7 +2,9 @@
 
 import { randomUUID } from "node:crypto";
 import { ApiError, type Client } from "pereval-dating";
-import { clearSession, connect, DemoError, demoProfile, errorMessage, isSandboxProfile, session } from "./pereval";
+import { acceptsReaction, reactionToken, clearSession, connect, DemoError, demoProfile, errorMessage, isSandboxProfile, session } from "./pereval";
+
+import { cities, type Filters, validFilters } from "./feed-filters";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -20,11 +22,23 @@ async function member(): Promise<[Client, string]> {
   return [await connect(), id];
 }
 
-async function sandboxFeed(client: Client, id: string) {
-  const worldwide = await client.feed.list(id, { scope: "world", limit: 40 });
-  const nearby = await client.feed.list(id, { scope: "nearby", limit: 20 });
-  const profiles = [...nearby.items, ...worldwide.items].filter(isSandboxProfile);
-  return [...new Map(profiles.map(profile => [profile.network_id, profile])).values()];
+async function sandboxFeed(client: Client, id: string, filters: Filters) {
+  if (!validFilters(filters)) throw new DemoError("Choose a valid age range and search radius.");
+  const nearby = filters.scope === "nearby";
+  const page = await client.feed.list(id, {
+    scope: filters.scope,
+    ...(nearby ? { ...cities[filters.city], city: filters.city, radius_km: filters.radius } : {}),
+    age_min: filters.ageMin,
+    age_max: filters.ageMax,
+    intent: filters.intent || undefined,
+    language: filters.language || undefined,
+    verified_only: filters.verified,
+    limit: 50,
+  });
+  return page.items.filter(isSandboxProfile).map(profile => ({
+    ...profile,
+    token: reactionToken(id, profile.network_id),
+  }));
 }
 
 async function sandboxMatches(client: Client, id: string) {
@@ -32,7 +46,8 @@ async function sandboxMatches(client: Client, id: string) {
 }
 
 async function sandboxLikes(client: Client, id: string) {
-  return (await client.likes.list(id)).items.filter(like => isSandboxProfile(like.from));
+  return (await client.likes.list(id)).items.filter(like => isSandboxProfile(like.from))
+    .map(like => ({ ...like, token: reactionToken(id, like.from.network_id) }));
 }
 
 async function activity(client: Client, id: string) {
@@ -40,8 +55,8 @@ async function activity(client: Client, id: string) {
   return { likes, matches };
 }
 
-async function loadDemo(client: Client, id: string) {
-  const [feed, updates] = await Promise.all([sandboxFeed(client, id), activity(client, id)]);
+async function loadDemo(client: Client, id: string, filters: Filters) {
+  const [feed, updates] = await Promise.all([sandboxFeed(client, id, filters), activity(client, id)]);
   return { feed, ...updates, profile: demoProfile() };
 }
 
@@ -51,46 +66,68 @@ async function demoMatch(client: Client, id: string, matchId: string) {
   return match;
 }
 
-export async function startDemo() {
+export async function startDemo(filters: Filters) {
   return perform(async () => {
     const client = await connect();
     const id = (await session(true))!;
     await client.members.upsert(id, demoProfile());
-    return loadDemo(client, id);
+    return loadDemo(client, id, filters);
   });
 }
 
-export async function restoreDemo() {
+export async function restoreDemo(filters: Filters) {
   return perform(async () => {
     const id = await session();
     if (!id) return null;
     const client = await connect();
     try {
-      return await loadDemo(client, id);
+      return await loadDemo(client, id, filters);
     } catch (error) {
       // A stale cookie from an interrupted setup can be reused by startDemo.
       if (error instanceof ApiError && error.status === 404) return null;
       if (error instanceof ApiError && error.code === "world_consent_required") {
         await client.members.upsert(id, demoProfile());
-        return loadDemo(client, id);
+        return loadDemo(client, id, filters);
       }
       throw error;
     }
   });
 }
 
-export async function reactToProfile(target: string, reaction: "like" | "skip" | "like-back") {
+export async function readFeed(filters: Filters) {
   return perform(async () => {
     const [client, id] = await member();
-    if (reaction !== "like" && reaction !== "skip" && reaction !== "like-back") throw new DemoError("Unknown reaction.");
-    const profiles = reaction === "like-back" ? (await sandboxLikes(client, id)).map(like => like.from) : await sandboxFeed(client, id);
-    if (!profiles.some(profile => profile.network_id === target)) throw new DemoError("This sandbox profile is no longer available.");
+    return sandboxFeed(client, id, filters);
+  });
+}
+
+export async function reactToProfile(target: string, token: string, reaction: "like" | "skip" | "super", message: string, ref: string) {
+  return perform(async () => {
+    const [client, id] = await member();
+    if (!acceptsReaction(id, target, token)) throw new DemoError("This sandbox profile is no longer available.");
+    if (!/^[0-9a-f-]{36}$/i.test(ref)) throw new DemoError("Invalid action reference.");
     if (reaction === "skip") {
       await client.likes.dislike(id, target);
       return false;
     }
-    const result = await client.likes.create({ from: id, to: target }, randomUUID());
-    return result.matched;
+    if (reaction === "super") {
+      if (typeof message !== "string" || Array.from(message.trim()).length > 200) throw new DemoError("Enter up to 200 characters.");
+      return (await client.likes.create({ from: id, to: target, super: true, message: message.trim() }, ref)).matched;
+    }
+    if (reaction !== "like") throw new DemoError("Unknown reaction.");
+    return (await client.likes.create({ from: id, to: target }, ref)).matched;
+  });
+}
+
+export async function undoReaction(target: string, token: string, reaction: "like" | "skip" | "super", ref: string) {
+  return perform(async () => {
+    const [client, id] = await member();
+    if (!acceptsReaction(id, target, token)) throw new DemoError("This sandbox profile is no longer available.");
+    if (!/^[0-9a-f-]{36}$/i.test(ref)) throw new DemoError("Invalid action reference.");
+    if (reaction === "skip") await client.likes.undoDislike(id, target, ref);
+    else if (reaction === "like" || reaction === "super") await client.likes.withdraw(id, target, ref);
+    else throw new DemoError("Unknown reaction.");
+    return null;
   });
 }
 
