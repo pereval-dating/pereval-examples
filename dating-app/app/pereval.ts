@@ -6,6 +6,8 @@ import { ApiError, Client, type MemberInput, type Profile } from "pereval-dating
 const cookieName = "pereval_demo_profile";
 const profilePattern = /^next-demo-[0-9a-f-]{36}$/;
 const sandboxPartner = "Песочница Перевала";
+// Pereval fetches this file for moderation, so it needs a public HTTPS URL.
+const demoPortrait = "https://raw.githubusercontent.com/pereval-dating/pereval-examples/7e3657ab4ef3b4d3e574ab55120d1c0d2427bf92/dating-app/assets/demo-portrait.png";
 const intents = ["serious", "casual", "friendship"] as const;
 
 export class DemoError extends Error {}
@@ -42,7 +44,7 @@ export function demoProfile(): MemberInput {
     age_max: 70,
     languages: ["ru"],
     city: { name: "Moscow", country: "RU", lat: 55.75, lon: 37.62 },
-    photos: ["https://pereval.dating/sandbox/4.svg"],
+    photos: [demoPortrait],
     bio: "A fictional profile for the Pereval sandbox demo.",
     intents: [...intents],
     consent: {
