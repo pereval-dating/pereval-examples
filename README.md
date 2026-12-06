@@ -13,6 +13,23 @@ Run the same exchange in four languages using the published [Pereval SDKs](https
 
 Copy [the entire `pereval-integration` skill folder](skills/pereval-integration/) into your project’s `.agents/skills/` for Codex or Cursor, or `.claude/skills/` for Claude Code. Open a new agent session and ask it to integrate Pereval in the sandbox. The skill checks for a newer published copy and can compare the public OpenAPI with the contract you last tested. See the [AI Agent Integration Kit](https://pereval.dating/en/docs/agent-kit/) for the demo and task template.
 
+## Install the Pereval Integration plugin
+
+The plugin includes the same `pereval-integration` skill in `skills/` and the keyless public MCP demo. Ask your agent to run `dating_flow_demo` for a read-only walkthrough with fictional data. To integrate an actual project, use your own sandbox key in server-side configuration.
+
+For Claude Code, add the repository as a marketplace and install the plugin:
+
+```text
+/plugin marketplace add pereval-dating/pereval-examples
+/plugin install pereval-integration@pereval
+```
+
+To install just the skill in a coding agent, run:
+
+```sh
+npx skills add pereval-dating/pereval-examples --skill pereval-integration
+```
+
 ## Receive the same event twice
 
 The examples sign a synthetic `match.created` event, verify the original bytes and store one event for two deliveries. Expect a count of **1**. In a real endpoint, read the signature from `X-Network-Signature`, keep the webhook secret on the server and replace the in-memory map with a durable inbox keyed by event ID. Return success only after committing the event.
@@ -31,3 +48,5 @@ Use dedicated test platforms. If the two profiles cannot see each other on the f
 [API reference](https://pereval.dating/en/docs/reference/) · [Webhooks and polling](https://pereval.dating/en/docs/webhooks/) · [MIT](LICENSE)
 
 When changing the published skill, update its `version.json` with the next stable version and describe user-facing changes in the pull request. The checker reads the manifest from `main`.
+
+Build the ChatGPT and Codex submission ZIP with `python3 tools/package-plugin.py /path/to/pereval-integration.zip`. The archive contains only the portable manifest, MCP endpoint, logo, license and skill.
