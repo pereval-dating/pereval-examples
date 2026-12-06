@@ -3,3 +3,4 @@ vendor/
 .venv/
 .env*
 __pycache__/
+!dating-app/.env.example
