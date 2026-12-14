@@ -78,3 +78,10 @@ When finished, click **Remove test profile**. This sends a delete request to the
 The browser talks to Next.js server actions. The SDK and API key stay on the server, and the app limits cards and conversations to Pereval’s built-in fictional profiles. The sample listens on loopback. Before using these patterns with real users, add your own authentication, store consent and member IDs in your database, and handle asynchronous events with a durable polling cursor or webhook inbox.
 
 [API reference](https://pereval.dating/en/docs/reference/) · [Sandbox guide](https://pereval.dating/en/docs/quickstart/) · [Events and webhooks](https://pereval.dating/en/docs/webhooks/)
+
+The examples target [Partner API 1.3.0](https://pereval.dating/openapi.yaml).
+
+Photos from the network feed, incoming likes and matches are loaded through the
+demo’s server route as the signed-in sandbox profile. The route verifies the
+viewer-bound reference, calls the authenticated photo endpoint and responds with
+a private, non-cacheable image.

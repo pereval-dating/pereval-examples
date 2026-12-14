@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { ApiError, Client, type MemberInput, type Profile } from "pereval-dating";
 
@@ -71,6 +71,28 @@ export function reactionToken(member: string, target: string) {
 export function acceptsReaction(member: string, target: string, token: string) {
   if (typeof target !== "string" || typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) return false;
   return timingSafeEqual(Buffer.from(token, "hex"), Buffer.from(reactionToken(member, target), "hex"));
+}
+
+function photoToken(member: string, peer: string, key: string) {
+  return createHmac("sha256", process.env.PEREVAL_API_KEY!)
+    .update(JSON.stringify(["sandbox-photo", member, peer, key]))
+    .digest("hex");
+}
+
+export function securedPhotos(member: string, profile: Profile): Profile {
+  return {
+    ...profile,
+    photos: profile.photos.map(source => {
+      const key = createHash("sha256").update(source, "utf8").digest("hex");
+      const query = new URLSearchParams({ peer: profile.network_id, key, proof: photoToken(member, profile.network_id, key) });
+      return "/api/partner-photo?" + query;
+    }),
+  };
+}
+
+export function acceptsPhoto(member: string, peer: string, key: string, proof: string): boolean {
+  if (!/^[0-9a-f-]{36}$/i.test(peer) || !/^[a-f0-9]{64}$/.test(key) || !/^[a-f0-9]{64}$/.test(proof)) return false;
+  return timingSafeEqual(Buffer.from(proof, "hex"), Buffer.from(photoToken(member, peer, key), "hex"));
 }
 
 export function errorMessage(error: unknown) {

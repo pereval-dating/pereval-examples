@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { ApiError, type Client } from "pereval-dating";
-import { acceptsReaction, reactionToken, clearSession, connect, DemoError, demoProfile, errorMessage, isSandboxProfile, session } from "./pereval";
+import { acceptsReaction, reactionToken, clearSession, connect, DemoError, demoProfile, errorMessage, isSandboxProfile, securedPhotos, session } from "./pereval";
 
 import { cities, type Filters, validFilters } from "./feed-filters";
 
@@ -36,18 +36,19 @@ async function sandboxFeed(client: Client, id: string, filters: Filters) {
     limit: 50,
   });
   return page.items.filter(isSandboxProfile).map(profile => ({
-    ...profile,
+    ...securedPhotos(id, profile),
     token: reactionToken(id, profile.network_id),
   }));
 }
 
 async function sandboxMatches(client: Client, id: string) {
-  return (await client.matches.list(id)).items.filter(match => isSandboxProfile(match.with) && !match.frozen);
+  return (await client.matches.list(id)).items.filter(match => isSandboxProfile(match.with) && !match.frozen)
+    .map(match => ({ ...match, with: securedPhotos(id, match.with) }));
 }
 
 async function sandboxLikes(client: Client, id: string) {
   return (await client.likes.list(id)).items.filter(like => isSandboxProfile(like.from))
-    .map(like => ({ ...like, token: reactionToken(id, like.from.network_id) }));
+    .map(like => ({ ...like, from: securedPhotos(id, like.from), token: reactionToken(id, like.from.network_id) }));
 }
 
 async function activity(client: Client, id: string) {

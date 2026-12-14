@@ -54,3 +54,5 @@ Use dedicated test platforms. If the two profiles cannot see each other on the f
 When changing the published skill, update its `version.json` with the next stable version and describe user-facing changes in the pull request. The checker reads the manifest from `main`.
 
 Build the ChatGPT and Codex submission ZIP with `python3 tools/package-plugin.py /path/to/pereval-integration.zip`. The archive contains only the portable manifest, MCP endpoint, logo, license and skill.
+
+The examples target [Partner API 1.3.0](https://pereval.dating/openapi.yaml).
