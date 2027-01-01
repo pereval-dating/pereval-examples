@@ -7,6 +7,7 @@
     "url": "https://pereval.dating/"
   },
   "homepage": "https://pereval.dating/en/docs/agent-kit/",
+  "privacyPolicyUrl": "https://pereval.dating/en/privacy/",
   "repository": "https://github.com/pereval-dating/pereval-examples",
   "license": "MIT",
   "keywords": [

@@ -48,6 +48,9 @@ to run `dating_flow_demo` for a fictional walkthrough or use `search_docs` to fi
 `action_unavailable` and link to the answer. Keep personal data and keys out of
 searches. The playground and partner server require separate setup.
 
+The documentation server receives your search query and language. See the
+[Privacy Policy](https://pereval.dating/en/privacy/) before sending a question.
+
 For Claude Code, add the repository as a marketplace and install the plugin:
 
 ```text
