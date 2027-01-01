@@ -1,4 +1,4 @@
-"""Use the published SDK with an in-memory transport. No credentials or network."""
+"""Use the dedicated-key SDK with an in-memory transport. No credentials or network."""
 import contextlib
 import io
 import json
@@ -28,6 +28,7 @@ class ReportTest(unittest.TestCase):
 
     def send(self, request):
         self.assertEqual((request.method, request.url), ("POST", "https://example.org/mcp"))
+        self.assertEqual(request.headers["Authorization"], "Bearer fixture")
         body = json.loads(request.content)
         if body["method"] == "tools/list":
             self.calls.append(body["method"])
@@ -46,7 +47,7 @@ class ReportTest(unittest.TestCase):
         return Response(200, json.dumps(reply).encode())
 
     def run_report(self):
-        with Client("fixture", origin="https://example.org", transport=self.send) as client:
+        with Client(mcp_key="fixture", origin="https://example.org", transport=self.send) as client:
             with contextlib.redirect_stdout(self.output):
                 report(client)
 

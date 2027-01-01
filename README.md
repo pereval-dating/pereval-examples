@@ -15,13 +15,16 @@ Run the same exchange in four languages using the published [Pereval SDKs](https
 | --- | --- | --- |
 | Replay a match or look up an API error | [Public demo and documentation search](https://github.com/pereval-dating/pereval-mcp) | No key |
 | Try a conversation with a fictional match | [Interactive playground](https://pereval.dating/en/docs/agent-kit/#mcp-playground) | No key, separate temporary session |
-| Check delivery and readiness | [Python SDK example](python/mcp_report.py) below | One test key with `read` and `diagnostics` |
-| Run nine isolated network scenarios | [Scenario script and instructions](https://pereval.dating/en/docs/agent-kit/#mcp-scenarios) | One test key with `read`, `write` and `delete`, explicit approval |
+| Check delivery and readiness | [Python SDK example](python/mcp_report.py) below | One TEST MCP key with `read` and `diagnostics` |
+| Run nine isolated network scenarios | [Scenario script and instructions](https://pereval.dating/en/docs/agent-kit/#mcp-scenarios) | One TEST MCP key with `read`, `write` and `delete`, explicit approval |
 | Review platform settings or read live audience metrics | [Permissions and approval](skills/pereval-integration/SKILL.md#use-mcp-for-a-specific-task) | Separately granted tools on the partner server |
 
 ### Check a test connection with Python
 
-In [python/](python/) install the requirements above. Set `PEREVAL_API_KEY` in the
+This example requires a server that accepts dedicated MCP credentials.
+In [python/](python/) use a separate virtual environment and run
+`python -m pip install -r requirements-mcp.txt` to install the pinned SDK revision.
+Issue a TEST MCP key in the dashboard. Set only `PEREVAL_MCP_KEY` in the
 process environment from a secret manager. Run `python mcp_report.py` to see the
 delivery method, recent delivery error count, network checks and partner checks.
 This uses the official API. It never polls for events or changes platform settings.
@@ -29,9 +32,12 @@ A successful `capabilities` call can record the first sandbox step. If a tool is
 missing, check the permissions on the test connection. An empty error list alone
 cannot show that your app processed the events.
 
-For an integration with one dedicated test key and polling, see the
+For a dedicated test connection with polling, see the
 [profile-to-message walkthrough](https://pereval.dating/en/docs/agent-kit/#mcp-sandbox).
-Use a separate test queue with no other readers.
+Use a separate test queue with no other readers. The application verifies publication
+and removal with its REST key in a separate process. Keep that key out of the agent.
+LIVE MCP permits only platform tools, with `capabilities` and `list_languages` by
+default. Member operations, event delivery and commerce use REST in LIVE.
 
 ## Browse and match in a web app
 
@@ -93,7 +99,7 @@ Build the ChatGPT and Codex submission ZIP with `python3 tools/package-plugin.py
 | [Go, JavaScript/TypeScript, PHP and Python SDKs](https://pereval.dating/en/docs/sdk/) | 2.5.0 |
 | Network protocol | `2.0.0` in `GET /v2/capabilities` |
 | MCP protocol | Negotiated independently, including `2026-07-28`. The [HTTP examples](https://pereval.dating/en/docs/agent-kit/#mcp-requests) use `2025-11-25`. |
-| [Public demo manifest](https://github.com/pereval-dating/pereval-mcp/blob/main/server.json) | 1.0.0 |
+| [Public demo manifest](https://github.com/pereval-dating/pereval-mcp/blob/main/server.json) | 1.0.1 |
 | [Integration skill](skills/pereval-integration/version.json) | 1.0.1 |
 
 SDK 2.5.0 covers 92 of 93 HTTP operations. For the interactive playground,

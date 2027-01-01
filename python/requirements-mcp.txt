@@ -1,0 +1,2 @@
+# Dedicated MCP key support, pinned separately until the next SDK release.
+pereval-dating @ https://github.com/pereval-dating/pereval-python/archive/9005f22f1d419bc8c7d895157051cc998f031239.zip
