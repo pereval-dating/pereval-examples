@@ -24,7 +24,7 @@ def report(client):
 
     def read(name):
         if name not in names:
-            raise Stop(f"{name} is unavailable. Check your test key and MCP permissions.")
+            raise Stop(f"{name} is unavailable. Check your TEST MCP key and MCP permissions.")
         # The SDK unwraps the JSON-RPC envelope. A tool can still return isError.
         reply = rpc("tools/call", {"name": name, "arguments": {}})
         if reply.get("isError", False) is not False:
@@ -65,10 +65,10 @@ def report(client):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 1 or not os.environ.get("PEREVAL_API_KEY"):
-        sys.exit("Set PEREVAL_API_KEY in this process's environment. Do not pass arguments.")
+    if len(sys.argv) != 1 or not os.environ.get("PEREVAL_MCP_KEY"):
+        sys.exit("Set PEREVAL_MCP_KEY in this process's environment. Do not pass arguments.")
     try:
-        with Client(os.environ["PEREVAL_API_KEY"]) as partner:
+        with Client(mcp_key=os.environ["PEREVAL_MCP_KEY"]) as partner:
             report(partner)
     except Stop as exc:
         sys.exit(str(exc))
