@@ -1,7 +1,7 @@
 {
   "name": "pereval-integration",
-  "version": "1.0.0",
-  "description": "Run the public Pereval MCP demo and integrate the Pereval Partner API in a dating app, website, or bot.",
+  "version": "1.0.1",
+  "description": "Search Pereval documentation, replay a fictional match and integrate the Partner API with your own backend.",
   "author": {
     "name": "Pereval",
     "url": "https://pereval.dating/"
@@ -15,5 +15,13 @@
     "mcp"
   ],
   "displayName": "Pereval Integration",
-  "logo": "assets/logo.svg"
+  "logo": "assets/logo.svg",
+  "mcpServers": {
+    "pereval-demo": {
+      "url": "https://api.pereval.dating/mcp/demo"
+    },
+    "pereval-docs": {
+      "url": "https://pereval.dating/mcp/docs"
+    }
+  }
 }

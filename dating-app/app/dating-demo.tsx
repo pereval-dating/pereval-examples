@@ -11,7 +11,12 @@ type Like = LikePage["items"][number] & { token: string };
 type FeedCard = Profile & { token: string };
 type Swipe = "like" | "skip" | "super";
 type LastSwipe = { card: Profile; token: string; reaction: Swipe };
-const filterStorageKey = "pereval-sandbox-filters";
+const filterStorageKey = "pereval-sandbox-filters-v2";
+
+function allows(card: Profile | undefined, reaction: Swipe) {
+  if (reaction === "skip") return true;
+  return card?.actions?.[reaction === "like" ? "like" : "superlike"]?.enabled === true;
+}
 
 function savedFilters(): Filters {
   try {
@@ -192,9 +197,13 @@ export function DatingDemo() {
   }
 
   function react(card: Profile, token: string, reaction: Swipe, message = "") {
+    if (!allows(card, reaction)) return;
     void run(async () => {
       const id = card.network_id;
-      const result = await reactToProfile(id, token, reaction, message, reference(id, reaction, message));
+      const mode = card.actions?.superlike?.message_visibility;
+      const required = message.trim() && (mode === "before_match" || mode === "after_match") ? mode : undefined;
+      const ref = reference(id, reaction, message, required ?? "");
+      const result = await reactToProfile(id, token, reaction, message, ref, required);
       if (!result.ok) throw new Error(result.error);
 
       actionRef.current = null;
@@ -253,6 +262,9 @@ export function DatingDemo() {
   }
 
   const card = feed[0];
+  const canLike = allows(card, "like");
+  const canSuper = allows(card, "super");
+  const visibility = card?.actions?.superlike?.message_visibility;
   const undoable = lastSwipe && !matches.some(match => match.with.network_id === lastSwipe.card.network_id)
     ? lastSwipe : null;
   const navigation: [View, number?][] = [["Feed"], ["Likes", likes.length], ["Matches", matches.length], ["My profile"]];
@@ -260,7 +272,7 @@ export function DatingDemo() {
     <div className="shell">
       <header className="top">
         <a className="identity" href="https://pereval.dating/en/">Pereval <span>Sandbox</span></a>
-        {inDemo && <button className="text-button" onClick={reset} disabled={busy}>Remove test profile</button>}
+        {(inDemo || error) && <button className="text-button" onClick={reset} disabled={busy}>Remove test profile</button>}
       </header>
 
       {loading ? <p role="status" className="state">Loading sandbox…</p> : !profile ? (
@@ -303,19 +315,23 @@ export function DatingDemo() {
             {card ? <>
               <ProfileCard key={card.network_id} name={`${card.display_name}, ${card.age}`} label="Sandbox profile"
                 detail={[card.city, card.country, card.distance_km == null ? null : `${card.distance_km} km away`].filter(Boolean).join(" · ")}
-                bio={card.bio} photos={card.photos} tags={card.intents.map(intent => interests[intent as keyof typeof interests]).filter(Boolean)}
+                bio={card.bio} photos={card.photos} tags={(card.intents ?? []).map(label => interests[label as keyof typeof interests]).filter(Boolean)}
                 onSwipe={busy || superDraft !== null ? undefined : reaction => react(card, card.token, reaction)} />
               <div className="reactions">
                 <button className="secondary" disabled={busy} onClick={() => react(card, card.token, "skip")}>Pass</button>
-                <button className="secondary" disabled={busy} aria-expanded={superDraft !== null} onClick={() => setSuperDraft(value => value === null ? "" : null)}>Super like</button>
-                <button className="primary" disabled={busy} onClick={() => react(card, card.token, "like")}>Like</button>
+                <button className="secondary" disabled={busy || !canSuper} aria-expanded={superDraft !== null} onClick={() => setSuperDraft(value => value === null ? "" : null)}>Super like</button>
+                <button className="primary" disabled={busy || !canLike} onClick={() => react(card, card.token, "like")}>Like</button>
               </div>
-              {superDraft !== null && <form className="super-like" onSubmit={event => {
+              {canSuper && superDraft !== null && <form className="super-like" onSubmit={event => {
                 event.preventDefault();
-                react(card, card.token, "super", superDraft);
+                react(card, card.token, "super", visibility === "unsupported" ? "" : superDraft);
               }}>
-                <label htmlFor="super-message">Add a message (optional)</label>
-                <textarea id="super-message" maxLength={200} value={superDraft} disabled={busy} onChange={event => setSuperDraft(event.currentTarget.value)} />
+                {visibility === "unsupported" ? <p>This profile accepts super likes without a note.</p> : <>
+                  <label htmlFor="super-message">Add a message (optional)</label>
+                  <textarea id="super-message" maxLength={200} value={superDraft} disabled={busy} onChange={event => setSuperDraft(event.currentTarget.value)} />
+                  <p className="subtle">{visibility === "before_match" ? "The recipient may see this note before a match."
+                    : visibility === "after_match" ? "The note is hidden until a match." : "When the note becomes visible depends on the recipient’s settings."}</p>
+                </>}
                 <button type="submit" className="primary" disabled={busy}>Send super like</button>
               </form>}
             </> : <p className="state">No profiles match these filters. Try another city or search worldwide.</p>}
@@ -332,7 +348,7 @@ export function DatingDemo() {
                     {from.super_like?.message && <p className="super-message">{from.super_like.message}</p>}
                   </div>
                 </div>
-                <button className="primary" disabled={busy} onClick={() => react(from, token, "like")}>Like back</button>
+                <button className="primary" disabled={busy || !allows(from, "like")} onClick={() => react(from, token, "like")}>Like back</button>
               </li>
             ))}</ul> : <p className="state">Incoming likes from the sandbox will appear here.</p>}
           </section>}
@@ -350,7 +366,7 @@ export function DatingDemo() {
           </section>}
           {view === "My profile" && <section className="feed" aria-label="My profile">
             <h1>My test profile</h1>
-            <ProfileCard name={profile.display_name} detail={`${profile.city.name} · Test profile`}
+            <ProfileCard name={profile.display_name} detail={`${profile.city?.name ?? "Test city"} · Test profile`}
               label="My test profile card" bio={profile.bio} photos={profile.photos} />
           </section>}
         </>

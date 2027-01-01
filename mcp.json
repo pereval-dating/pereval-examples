@@ -4,6 +4,10 @@
     "pereval-demo": {
       "type": "streamable-http",
       "url": "https://api.pereval.dating/mcp/demo"
+    },
+    "pereval-docs": {
+      "type": "streamable-http",
+      "url": "https://pereval.dating/mcp/docs"
     }
   }
 }

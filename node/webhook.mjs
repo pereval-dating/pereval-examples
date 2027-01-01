@@ -1,12 +1,11 @@
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { Webhooks } from "pereval-dating";
 
 // Simulate the sender. In a handler, use the raw body and X-Network-Signature.
 const secret = "local-example-only";
-const body = Buffer.from(JSON.stringify({
-  id: "event-1", type: "match.created", created_at: "2026-01-01T00:00:00Z", data: {},
-}));
+const body = readFileSync(new URL("../fixtures/match-created.json", import.meta.url));
 const signature = "sha256=" + createHmac("sha256", secret).update(body).digest("hex");
 const hooks = new Webhooks(secret);
 const inbox = new Map();

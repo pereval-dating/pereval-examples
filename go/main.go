@@ -4,20 +4,42 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/google/uuid"
-	"github.com/pereval-dating/pereval-go"
 	"log"
 	"os"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/pereval-dating/pereval-go/v2"
 )
 
 func member(name, gender string) *pereval.Member {
 	now := time.Now().UTC()
-	lat, lon := 55.7558, 37.6173
-	return &pereval.Member{DisplayName: name, Gender: gender, BirthYear: now.Year() - 31, AgeMin: 25, AgeMax: 40,
+	lat, lon := 55.75, 37.62
+	photo := os.Getenv("PEREVAL_SANDBOX_PHOTO")
+	if photo == "" {
+		photo = "https://pereval.dating/sandbox/6.png"
+	}
+	return &pereval.Member{DisplayName: name, Gender: gender, BirthDate: "1994-09-17", AgeMin: 25, AgeMax: 40,
 		Languages: []string{"en"}, City: pereval.City{Name: "Moscow", Country: "RU", Lat: &lat, Lon: &lon},
 		Consent: pereval.Consent{Network: true, GivenAt: now, TextVersion: "2026-10-24"},
-		Photos:  []string{"https://example.com/" + name + ".jpg"}}
+		Photos:  []string{photo}}
+}
+
+func waitVisible(ctx context.Context, c *pereval.Client, localID string) error {
+	for attempt := 0; attempt < 20; attempt++ {
+		status, err := c.Members.Status(ctx, localID)
+		if err != nil {
+			return err
+		}
+		if status.Moderation == "rejected" {
+			return fmt.Errorf("test profile rejected")
+		}
+		if status.Visible {
+			return nil
+		}
+		time.Sleep(3 * time.Second)
+	}
+	return fmt.Errorf("test profile is still not visible")
 }
 
 func run() (err error) {
@@ -42,8 +64,8 @@ func run() (err error) {
 		if e != nil {
 			return e
 		}
-		if caps.Mode != "sandbox" {
-			return fmt.Errorf("expected sandbox mode")
+		if caps.Mode != "sandbox" || caps.ProtocolVersion != "2.0.0" {
+			return fmt.Errorf("expected sandbox mode and protocol 2.0.0")
 		}
 	}
 	cleanup := func(c *pereval.Client, id string) {
@@ -55,42 +77,63 @@ func run() (err error) {
 		}
 	}
 	alice, bob := uuid.NewString(), uuid.NewString()
+	defer cleanup(a, alice)
 	x, err := a.Members.Upsert(ctx, alice, member("Alice", "female"))
 	if err != nil {
 		return err
 	}
-	defer cleanup(a, alice)
+	defer cleanup(b, bob)
 	y, err := b.Members.Upsert(ctx, bob, member("Bob", "male"))
 	if err != nil {
 		return err
 	}
-	defer cleanup(b, bob)
-	page, err := a.Feed.List(ctx, alice, pereval.FeedParams{})
+	if err := waitVisible(ctx, a, alice); err != nil {
+		return err
+	}
+	if err := waitVisible(ctx, b, bob); err != nil {
+		return err
+	}
+	page, err := a.Feed.List(ctx, alice, pereval.FeedParams{Limit: 50})
 	if err != nil {
 		return err
 	}
 	found := false
 	for _, p := range page.Items {
-		if p.NetworkID == y.NetworkID {
+		if p.NetworkID == y.NetworkID && p.Actions != nil && p.Actions.Like.Enabled {
 			found = true
 			break
 		}
 	}
 	if !found {
-		return fmt.Errorf("Bob was not on the first page of Alice's feed")
+		return fmt.Errorf("Bob was absent from the first feed page or likes were unavailable")
 	}
-	_, err = a.Likes.Create(ctx, pereval.LikeRequest{From: alice, To: y.NetworkID, ActionRef: uuid.NewString()})
+	_, err = a.Likes.Create(ctx, pereval.LikeRequest{LocalID: alice, NetworkID: y.NetworkID, ActionRef: uuid.NewString()})
 	if err != nil {
 		return err
 	}
-	match, err := b.Likes.Create(ctx, pereval.LikeRequest{From: bob, To: x.NetworkID, ActionRef: uuid.NewString()})
+	incoming, err := b.Likes.List(ctx, bob, 50)
 	if err != nil {
 		return err
 	}
-	if !match.Matched {
+	canReply := false
+	for _, like := range incoming {
+		p := like.From
+		if p.NetworkID == x.NetworkID && p.Actions != nil && p.Actions.Like.Enabled {
+			canReply = true
+			break
+		}
+	}
+	if !canReply {
+		return fmt.Errorf("Alice's like was missing or a reply was unavailable")
+	}
+	match, err := b.Likes.Create(ctx, pereval.LikeRequest{LocalID: bob, NetworkID: x.NetworkID, ActionRef: uuid.NewString()})
+	if err != nil {
+		return err
+	}
+	if !match.Matched || match.MatchID == "" {
 		return fmt.Errorf("no mutual match")
 	}
-	msg, err := b.Messages.Send(ctx, pereval.SendRequest{MatchID: match.MatchID, From: bob, Text: "Hello!", ClientMessageID: uuid.NewString()})
+	msg, err := b.Messages.Send(ctx, pereval.SendRequest{MatchID: match.MatchID, LocalID: bob, Text: "Hello!", ClientMessageID: uuid.NewString()})
 	if err != nil {
 		return err
 	}
@@ -99,13 +142,14 @@ func run() (err error) {
 		return err
 	}
 	for _, m := range messages {
-		if m.ID == msg.ID && m.Text == "Hello!" {
+		if msg.MessageID != "" && m.MessageID == msg.MessageID && !m.Outgoing && m.Text == "Hello!" {
 			fmt.Println("Alice found Bob. Both liked each other. Alice received:", m.Text)
 			return nil
 		}
 	}
 	return fmt.Errorf("message not found")
 }
+
 func main() {
 	if err := run(); err != nil {
 		log.Fatal(err)

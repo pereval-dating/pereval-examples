@@ -1,9 +1,11 @@
 """Simulate two deliveries. Use the original body and header in a real handler."""
 import hmac
+from pathlib import Path
+
 from pereval import Webhooks
 
 secret = "local-example-only"
-body = b'{"id":"event-1","type":"match.created","created_at":"2026-01-01T00:00:00Z","data":{}}'
+body = (Path(__file__).resolve().parents[1] / "fixtures" / "match-created.json").read_bytes()
 signature = "sha256=" + hmac.digest(secret.encode(), body, "sha256").hex()
 hooks = Webhooks(secret)
 inbox = {}

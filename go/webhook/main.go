@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/sha256"
 	"fmt"
@@ -9,9 +10,9 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
-	"strings"
+	"os"
 
-	"github.com/pereval-dating/pereval-go"
+	"github.com/pereval-dating/pereval-go/v2"
 )
 
 func receiver(client *pereval.Client, store func(*pereval.Event) error) http.HandlerFunc {
@@ -50,17 +51,23 @@ func main() {
 		return nil
 	})
 	// Simulate two deliveries of the same signed event.
-	const body = `{"id":"event-1","type":"match.created","created_at":"2026-01-01T00:00:00Z","data":{}}`
+	body, err := os.ReadFile("../fixtures/match-created.json")
+	if err != nil {
+		log.Fatal(err)
+	}
 	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(body))
+	mac.Write(body)
 	for i := 0; i < 2; i++ {
-		req := httptest.NewRequest(http.MethodPost, "/events", strings.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, "/events", bytes.NewReader(body))
 		req.Header.Set("X-Network-Signature", fmt.Sprintf("sha256=%x", mac.Sum(nil)))
 		w := httptest.NewRecorder()
 		handle(w, req)
 		if w.Code != http.StatusNoContent {
 			log.Fatal(w.Code)
 		}
+	}
+	if len(inbox) != 1 {
+		log.Fatal("expected one stored event")
 	}
 	fmt.Println("stored events:", len(inbox))
 }

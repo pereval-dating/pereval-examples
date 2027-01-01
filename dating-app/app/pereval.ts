@@ -15,10 +15,12 @@ export class DemoError extends Error {}
 
 export async function connect() {
   const key = process.env.PEREVAL_API_KEY;
-  if (!key) throw new DemoError("Set PEREVAL_API_KEY in .env.local and restart the app.");
+  if (!key) throw new DemoError("Set PEREVAL_API_KEY on the server and restart the app.");
   const client = new Client(key, { origin: process.env.PEREVAL_ORIGIN });
   const caps = await client.capabilities.get();
-  if (caps.mode !== "sandbox") throw new DemoError("This example requires a Pereval sandbox key.");
+  if (caps.mode !== "sandbox" || caps.protocol_version !== "2.0.0") {
+    throw new DemoError("This example requires a Pereval sandbox key and protocol 2.0.0.");
+  }
   return client;
 }
 
@@ -39,13 +41,15 @@ export async function clearSession() {
 export function demoProfile(): MemberInput {
   return {
     display_name: "Alex Demo",
-    birth_year: new Date().getUTCFullYear() - 31,
+    birth_date: "1994-09-17",
     gender: "male",
     age_min: 18,
     age_max: 100,
     languages: ["en", "ru", "fr", "de", "pt", "ja", "es"],
     city: { name: "Moscow", country: "RU", lat: 55.75, lon: 37.62 },
-    photos: [demoPortrait, demoPortraitPark],
+    photos: process.env.PEREVAL_SANDBOX_PHOTO
+      ? [process.env.PEREVAL_SANDBOX_PHOTO]
+      : [demoPortrait, demoPortraitPark],
     bio: "A fictional profile for the Pereval sandbox demo.",
     intents: [...intents],
     consent: {
@@ -82,7 +86,7 @@ function photoToken(member: string, peer: string, key: string) {
 export function securedPhotos(member: string, profile: Profile): Profile {
   return {
     ...profile,
-    photos: profile.photos.map(source => {
+    photos: (profile.photos ?? []).map(source => {
       const key = createHash("sha256").update(source, "utf8").digest("hex");
       const query = new URLSearchParams({ peer: profile.network_id, key, proof: photoToken(member, profile.network_id, key) });
       return "/api/partner-photo?" + query;
@@ -98,6 +102,7 @@ export function acceptsPhoto(member: string, peer: string, key: string, proof: s
 export function errorMessage(error: unknown) {
   if (error instanceof DemoError) return error.message;
   if (error instanceof ApiError) {
+    if (error.code === "action_unavailable") return "This reaction has changed. Refresh the profile and choose again.";
     if (error.code === "matched") return "This like became a match and can no longer be undone.";
     if (error.code === "super_like_limit") return "You have reached the daily super like limit.";
     if (error.code === "entitlement_required") return "This action requires an entitlement for this sandbox key.";
