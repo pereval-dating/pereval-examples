@@ -1,6 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { ApiError, type Client } from "pereval-dating";
 import { acceptsReaction, reactionToken, clearSession, connect, DemoError, demoProfile, errorMessage, isSandboxProfile, securedPhotos, session } from "./pereval";
 
@@ -30,11 +31,10 @@ async function sandboxFeed(client: Client, id: string, filters: Filters) {
     ...(nearby ? { ...cities[filters.city], city: filters.city, radius_km: filters.radius } : {}),
     age_min: filters.ageMin,
     age_max: filters.ageMax,
-    intent: filters.intent || undefined,
     language: filters.language || undefined,
     verified_only: filters.verified,
     limit: 50,
-  });
+  }, undefined, false);
   return page.items.filter(isSandboxProfile).map(profile => ({
     ...securedPhotos(id, profile),
     token: reactionToken(id, profile.network_id),
@@ -47,7 +47,7 @@ async function sandboxMatches(client: Client, id: string) {
 }
 
 async function sandboxLikes(client: Client, id: string) {
-  return (await client.likes.list(id)).items.filter(like => isSandboxProfile(like.from))
+  return (await client.likes.list(id, undefined, false)).items.filter(like => isSandboxProfile(like.from))
     .map(like => ({ ...like, from: securedPhotos(id, like.from), token: reactionToken(id, like.from.network_id) }));
 }
 
@@ -57,6 +57,14 @@ async function activity(client: Client, id: string) {
 }
 
 async function loadDemo(client: Client, id: string, filters: Filters) {
+  // Accepting a profile and publishing it are separate steps.
+  for (let attempt = 0; ; ++attempt) {
+    const status = await client.members.status(id);
+    if (status.moderation === "rejected") throw new DemoError("The test profile was rejected. Remove it and check the photos.");
+    if (status.visible === true) break;
+    if (attempt === 19) throw new DemoError("The test profile is not visible yet. Reload the page to check again.");
+    await sleep(3000);
+  }
   const [feed, updates] = await Promise.all([sandboxFeed(client, id, filters), activity(client, id)]);
   return { feed, ...updates, profile: demoProfile() };
 }
@@ -86,10 +94,6 @@ export async function restoreDemo(filters: Filters) {
     } catch (error) {
       // A stale cookie from an interrupted setup can be reused by startDemo.
       if (error instanceof ApiError && error.status === 404) return null;
-      if (error instanceof ApiError && error.code === "world_consent_required") {
-        await client.members.upsert(id, demoProfile());
-        return loadDemo(client, id, filters);
-      }
       throw error;
     }
   });
@@ -102,7 +106,7 @@ export async function readFeed(filters: Filters) {
   });
 }
 
-export async function reactToProfile(target: string, token: string, reaction: "like" | "skip" | "super", message: string, ref: string) {
+export async function reactToProfile(target: string, token: string, reaction: "like" | "skip" | "super", message: string, ref: string, visibility?: "before_match" | "after_match") {
   return perform(async () => {
     const [client, id] = await member();
     if (!acceptsReaction(id, target, token)) throw new DemoError("This sandbox profile is no longer available.");
@@ -113,10 +117,13 @@ export async function reactToProfile(target: string, token: string, reaction: "l
     }
     if (reaction === "super") {
       if (typeof message !== "string" || Array.from(message.trim()).length > 200) throw new DemoError("Enter up to 200 characters.");
-      return (await client.likes.create({ from: id, to: target, super: true, message: message.trim() }, ref)).matched;
+      return (await client.likes.create({
+        local_id: id, network_id: target, super: true, message: message.trim(),
+        require_message_visibility: message.trim() ? visibility : undefined,
+      }, ref)).matched;
     }
     if (reaction !== "like") throw new DemoError("Unknown reaction.");
-    return (await client.likes.create({ from: id, to: target }, ref)).matched;
+    return (await client.likes.create({ local_id: id, network_id: target }, ref)).matched;
   });
 }
 
@@ -145,7 +152,7 @@ export async function readChat(matchId: string) {
     await demoMatch(client, id, matchId);
     const { items } = await client.messages.list(matchId, id);
     return items
-      .map(message => ({ ...message, mine: message.from === "me" }))
+      .map(message => ({ ...message, mine: message.outgoing === true }))
       .sort((a, b) => a.created_at.localeCompare(b.created_at));
   });
 }
@@ -157,7 +164,7 @@ export async function sendMessage(matchId: string, text: string, messageId: stri
     if (!/^[0-9a-f-]{36}$/i.test(messageId)) throw new DemoError("Invalid message reference.");
     const [client, id] = await member();
     await demoMatch(client, id, matchId);
-    const message = await client.messages.send(matchId, { from: id, text: value, client_message_id: messageId });
+    const message = await client.messages.send(matchId, { local_id: id, text: value, client_message_id: messageId });
     return { ...message, mine: true };
   });
 }

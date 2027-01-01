@@ -27,14 +27,13 @@ export type Filters = {
   radius: number;
   ageMin: number;
   ageMax: number;
-  intent: "" | keyof typeof interests;
   language: "" | keyof typeof languages;
   verified: boolean;
 };
 
 export const defaultFilters: Filters = {
   scope: "nearby", city: "Moscow", radius: 50, ageMin: 18, ageMax: 70,
-  intent: "", language: "", verified: false,
+  language: "", verified: false,
 };
 
 const within = (value: number, min: number, max: number) =>
@@ -44,7 +43,6 @@ export function validFilters(filters: Filters) {
   return filters && (filters.scope === "nearby" || filters.scope === "world") &&
     Object.hasOwn(cities, filters.city) && within(filters.radius, 1, 300) &&
     within(filters.ageMin, 18, 100) && within(filters.ageMax, filters.ageMin, 100) &&
-    (filters.intent === "" || Object.hasOwn(interests, filters.intent)) &&
     (filters.language === "" || Object.hasOwn(languages, filters.language)) &&
     typeof filters.verified === "boolean";
 }

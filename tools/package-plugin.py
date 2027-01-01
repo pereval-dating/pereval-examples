@@ -18,10 +18,22 @@ def main():
         Path("plugin.json"), Path("mcp.json"), Path("assets/logo.svg"), Path("LICENSE"),
         skill / "SKILL.md", skill / "version.json", skill / "scripts/check-contract.py",
     ]
-    portable = json.loads((root / "mcp.json").read_text())["mcpServers"]["pereval-demo"]["url"]
-    claude = json.loads((root / ".claude-plugin/plugin.json").read_text())["mcpServers"]["pereval-demo"]["url"]
-    if portable != claude:
-        parser.error("The portable and Claude manifests must reference the same demo endpoint")
+    manifests = [json.loads((root / file).read_text(encoding="utf-8")) for file in (
+        "plugin.json", ".claude-plugin/plugin.json", ".cursor-plugin/plugin.json", skill / "version.json",
+    )]
+    if len({manifest["version"] for manifest in manifests}) != 1:
+        parser.error("Plugin and skill versions must agree")
+    for file, extra in (
+        ("mcp.json", {"type": "streamable-http"}),
+        (".claude-plugin/plugin.json", {"type": "http"}),
+        (".cursor-plugin/plugin.json", {}),
+    ):
+        servers = json.loads((root / file).read_text(encoding="utf-8"))["mcpServers"]
+        if servers != {
+            "pereval-demo": {**extra, "url": "https://api.pereval.dating/mcp/demo"},
+            "pereval-docs": {**extra, "url": "https://pereval.dating/mcp/docs"},
+        }:
+            parser.error(f"{file} must enable only the two keyless read-only servers")
     if missing := [str(path) for path in files if not (root / path).is_file()]:
         parser.error("Missing package files: " + ", ".join(missing))
     with ZipFile(args.output, "w", ZIP_DEFLATED) as archive:

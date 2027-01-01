@@ -2,6 +2,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "pereval-dating": "^1.0.0"
+    "pereval-dating": "https://pereval.dating/sdk/pereval-dating-2.5.0.tgz"
   }
 }

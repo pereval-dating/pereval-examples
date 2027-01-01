@@ -11,7 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 
-	"github.com/pereval-dating/pereval-go"
+	"github.com/pereval-dating/pereval-go/v2"
 )
 
 func receiver(client *pereval.Client, store func(*pereval.Event) error) http.HandlerFunc {

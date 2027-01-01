@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { cities, defaultFilters, interests, languages, type Filters } from "./feed-filters";
+import { cities, defaultFilters, languages, type Filters } from "./feed-filters";
 
 export function FilterPanel({ current, busy, onApply }: {
   current: Filters;
@@ -37,12 +37,6 @@ export function FilterPanel({ current, busy, onApply }: {
       </label>
       <label>Maximum age
         <input required type="number" min={values.ageMin || 18} max={100} value={values.ageMax || ""} onChange={event => change("ageMax", event.currentTarget.valueAsNumber)} />
-      </label>
-      <label>Looking for
-        <select value={values.intent} onChange={event => change("intent", event.currentTarget.value as Filters["intent"])}>
-          <option value="">Any goal</option>
-          {Object.entries(interests).map(([code, label]) => <option value={code} key={code}>{label}</option>)}
-        </select>
       </label>
       <label>Language
         <select value={values.language} onChange={event => change("language", event.currentTarget.value as Filters["language"])}>
