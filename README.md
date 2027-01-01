@@ -63,7 +63,7 @@ npx skills add pereval-dating/pereval-examples --skill pereval-integration
 
 ## Receive the same event twice
 
-The examples sign a synthetic `match.created` event, verify the original bytes and store one event for two deliveries. Expect a count of **1**. In a real endpoint, read the signature from `X-Network-Signature`, keep the webhook secret on the server and replace the in-memory map with a durable inbox keyed by event ID. Return success only after committing the event.
+Run the webhook command from its language directory. All four examples read the same [fictional match](fixtures/match-created.json). They sign the event, verify the original bytes and store one event for two deliveries. Expect a count of **1**. In a real endpoint, read the signature from `X-Network-Signature`, keep the webhook secret on the server and replace the in-memory map with a durable inbox keyed by event ID. Return success only after committing the event.
 
 ## Match across two platforms
 

@@ -5,7 +5,10 @@ require __DIR__ . '/vendor/autoload.php';
 
 // In a handler use php://input and the original X-Network-Signature header.
 $secret = 'local-example-only';
-$body = '{"id":"event-1","type":"match.created","created_at":"2026-01-01T00:00:00Z","data":{}}';
+$body = file_get_contents(__DIR__ . '/../fixtures/match-created.json');
+if ($body === false) {
+    throw new RuntimeException('Cannot read the sample event');
+}
 $signature = 'sha256=' . hash_hmac('sha256', $body, $secret);
 $hooks = new Pereval\Webhooks($secret);
 $inbox = [];
