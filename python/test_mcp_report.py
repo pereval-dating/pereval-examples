@@ -75,6 +75,14 @@ class ReportTest(unittest.TestCase):
             self.run_report()
         self.assertEqual(self.output.getvalue(), "")
 
+    def test_unsafe_text(self):
+        for field, value in (("url", "file:///example"), ("next_step", "extra\nline"), ("next_step", True)):
+            self.checks["checks"] = rows(NETWORK)
+            self.checks["checks"][0][field] = value
+            with self.assertRaises(Stop):
+                self.run_report()
+            self.assertEqual(self.output.getvalue(), "")
+
     def test_false_verification(self):
         self.checks["partner_checks"][0]["status"] = "verified"
         with self.assertRaises(Stop):

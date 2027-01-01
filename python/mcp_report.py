@@ -55,6 +55,11 @@ def report(client):
                 allowed = (*allowed, "error") if row["id"] == "delivery_errors" else ("verified", "not_checked")
             if row["status"] not in allowed:
                 raise Stop("Unknown check status.")
+            for text in (row["next_step"], row["url"]):
+                if not isinstance(text, str) or not text.isprintable():
+                    raise Stop("Invalid checklist text.")
+            if not row["url"].startswith("https://"):
+                raise Stop("Invalid checklist link.")
             lines.append("  {id} {status} {next_step} {url}".format(**row))
     print("\n".join(lines))
 
